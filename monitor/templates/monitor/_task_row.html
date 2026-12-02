@@ -1,0 +1,10 @@
+{% load pm_tags %}<tr>
+  <td>
+    <a href="{{ t.get_absolute_url }}" class="fw-semibold text-reset text-decoration-none">{{ t.title }}</a>
+    {% if show_project %}<div class="small text-body-secondary">{{ t.project }}</div>{% endif %}
+  </td>
+  <td>{% if t.assigned_to %}<span class="d-inline-flex align-items-center gap-2">{% include 'monitor/_avatar.html' with u=t.assigned_to %}<span class="small">{{ t.assigned_to.get_full_name|default:t.assigned_to.username }}</span></span>{% else %}<span class="small text-body-secondary">Unassigned</span>{% endif %}</td>
+  <td><span class="badge bg-{{ t.priority|color }}-subtle text-{{ t.priority|color }}-emphasis">{{ t.get_priority_display }}</span></td>
+  <td class="small text-nowrap {% if t.is_overdue %}text-danger fw-semibold{% endif %}">{{ t.due_date|date:"d M Y"|default:"—" }}{% if t.is_overdue %} <i class="bi bi-exclamation-circle" title="Overdue"></i>{% endif %}</td>
+  <td><span class="badge rounded-pill bg-{{ t.status|color }}-subtle text-{{ t.status|color }}-emphasis">{{ t.get_status_display }}</span></td>
+</tr>

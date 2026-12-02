@@ -1,0 +1,17 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Delete{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="card p-4 p-md-5 text-center">
+      <div class="delete-icon mx-auto mb-3"><i class="bi bi-exclamation-triangle"></i></div>
+      <h5 class="fw-bold">Delete "{{ object }}"?</h5>
+      <p class="text-body-secondary">This permanently removes it{% if object.tasks %} along with all its tasks, comments and files{% endif %}. This cannot be undone.</p>
+      <form method="post" class="d-flex justify-content-center gap-2 mt-2">{% csrf_token %}
+        <a href="{{ cancel_url }}" class="btn btn-light border px-4">Cancel</a>
+        <button class="btn btn-danger px-4">Delete</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

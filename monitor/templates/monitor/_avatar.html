@@ -1,0 +1,1 @@
+{% load pm_tags %}<span class="avatar{% if size %} avatar-{{ size }}{% endif %}" style="background:{{ u|avatar_color }}" title="{{ u.get_full_name|default:u.username }}">{{ u|initials }}</span>

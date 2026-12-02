@@ -1,0 +1,32 @@
+{% extends 'monitor/base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  <div class="auth-hero">
+    <div class="brand mb-5"><span class="brand-icon" style="background:rgba(255,255,255,.18);box-shadow:none"><i class="bi bi-kanban"></i></span>ProMonitor</div>
+    <h1 class="display-6 fw-bold mb-3">Monitor every project.<br>Deliver on time.</h1>
+    <p class="opacity-75 mb-4 fs-6" style="max-width:460px">One platform to plan projects, assign tasks, track progress and spot risks before they turn into delays.</p>
+    <ul class="list-unstyled auth-features mb-0">
+      <li><i class="bi bi-kanban"></i>Drag-and-drop Kanban boards</li>
+      <li><i class="bi bi-bar-chart-line"></i>Live dashboards and analytics</li>
+      <li><i class="bi bi-calendar-range"></i>Gantt timelines and milestones</li>
+      <li><i class="bi bi-heart-pulse"></i>Automatic project health alerts</li>
+    </ul>
+  </div>
+  <div class="auth-form">
+    <div class="w-100" style="max-width:400px">
+      <h2 class="fw-bold mb-1">{{ title }}</h2>
+      <p class="text-body-secondary mb-4">{{ subtitle }}</p>
+      <form method="post" class="form-stack" novalidate>{% csrf_token %}
+        {{ form.as_div }}
+        <button class="btn btn-primary w-100 py-2 mt-1">{{ button }}</button>
+      </form>
+      <p class="text-center mt-4 text-body-secondary small">
+        {% if show_signup %}New here? <a href="{% url 'signup' %}">Create an account</a>
+        {% else %}Already have an account? <a href="{% url 'login' %}">Sign in</a>{% endif %}
+      </p>
+    </div>
+  </div>
+</div>
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
+{% endblock %}

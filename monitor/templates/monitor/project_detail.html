@@ -1,0 +1,206 @@
+{% extends 'monitor/base.html' %}{% load pm_tags %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.css">{% endblock %}
+{% block content %}
+{% with h=project.health %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2">
+  <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ project.name }}</li>
+</ol></nav>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-2">{{ project.name }}</h3>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="badge bg-{{ project.status|color }}-subtle text-{{ project.status|color }}-emphasis">{{ project.get_status_display }}</span>
+      <span class="badge text-bg-{{ h.1 }}"><i class="bi bi-heart-pulse me-1"></i>{{ h.0 }}</span>
+      <span class="small text-body-secondary"><i class="bi bi-calendar-range me-1"></i>{{ project.start_date|date:"d M Y" }} – {{ project.end_date|date:"d M Y"|default:"No deadline" }}</span>
+      <span class="avatar-stack ms-1">{% for m in project.team %}{% include 'monitor/_avatar.html' with u=m %}{% endfor %}</span>
+    </div>
+    {% if project.description %}<p class="text-body-secondary mt-2 mb-0" style="max-width:760px">{{ project.description }}</p>{% endif %}
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'project_export' project.pk %}" class="btn btn-light border"><i class="bi bi-download me-1"></i>Export CSV</a>
+    {% if is_manager %}
+    <div class="dropdown">
+      <button class="btn btn-light border" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More project actions"><i class="bi bi-three-dots"></i></button>
+      <ul class="dropdown-menu dropdown-menu-end shadow">
+        <li><a class="dropdown-item" href="{% url 'project_edit' project.pk %}"><i class="bi bi-pencil me-2"></i>Edit project</a></li>
+        <li><a class="dropdown-item text-danger" href="{% url 'project_delete' project.pk %}"><i class="bi bi-trash me-2"></i>Delete project</a></li>
+      </ul>
+    </div>
+    {% endif %}
+    <a href="{% url 'task_create' project.pk %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add task</a>
+  </div>
+</div>
+{% endwith %}
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3"><div class="card p-3 h-100">
+    <div class="d-flex justify-content-between align-items-center"><span class="stat-label">Overall progress</span><strong data-progress-text>{{ project.progress }}%</strong></div>
+    <div class="progress mt-2"><div class="progress-bar" data-progress-bar style="width:{{ project.progress }}%"></div></div>
+    <div class="small text-body-secondary mt-2">{% if project.days_left is None %}No deadline set{% elif project.days_left >= 0 %}{{ project.days_left }} day{{ project.days_left|pluralize }} left{% else %}<span class="text-danger">Deadline passed</span>{% endif %}</div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card h-100">
+    <div class="stat-icon bg-grad-3"><i class="bi bi-check2-circle"></i></div>
+    <div><div class="stat-value"><span data-done-count>{{ done_count }}</span><span class="fs-6 text-body-secondary fw-normal"> / {{ tasks|length }}</span></div><div class="stat-label">Tasks completed</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card h-100">
+    <div class="stat-icon bg-grad-4"><i class="bi bi-alarm"></i></div>
+    <div><div class="stat-value">{{ overdue_count }}</div><div class="stat-label">Overdue tasks</div></div>
+  </div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card h-100">
+    <div class="stat-icon bg-grad-2"><i class="bi bi-stopwatch"></i></div>
+    <div><div class="stat-value">{{ logged_hours|floatformat:"-1" }}<span class="fs-6 text-body-secondary fw-normal"> h</span></div><div class="stat-label">Logged of {{ est_hours|floatformat:"-1" }} h estimated</div></div>
+  </div></div>
+</div>
+
+<ul class="nav pm-tabs mb-3" role="tablist">
+  <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#board" type="button" role="tab"><i class="bi bi-kanban me-1"></i>Board</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#list" type="button" role="tab"><i class="bi bi-list-ul me-1"></i>List</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#timeline" type="button" role="tab"><i class="bi bi-calendar-range me-1"></i>Timeline</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#milestones" type="button" role="tab"><i class="bi bi-flag me-1"></i>Milestones</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#activity" type="button" role="tab"><i class="bi bi-activity me-1"></i>Activity</button></li>
+</ul>
+
+<div class="tab-content">
+  <div class="tab-pane fade show active" id="board" role="tabpanel">
+    <div class="kanban">
+    {% for key, label, col in columns %}
+      <div class="kanban-col">
+        <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+          <h6 class="mb-0 fw-semibold small text-uppercase"><span class="dot bg-{{ key|color }} me-2"></span>{{ label }}
+            <span class="badge rounded-pill bg-body text-body-secondary border ms-1" data-count>{{ col|length }}</span></h6>
+          <a href="{% url 'task_create' project.pk %}?status={{ key }}" class="btn-icon" style="width:28px;height:28px" aria-label="Add task to {{ label }}"><i class="bi bi-plus-lg"></i></a>
+        </div>
+        <div class="kanban-list" data-status="{{ key }}">{% for t in col %}<div class="kanban-card" data-url="{% url 'task_status' t.pk %}">
+            <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+              <span class="badge bg-{{ t.priority|color }}-subtle text-{{ t.priority|color }}-emphasis">{{ t.get_priority_display }}</span>
+              {% if t.milestone %}<small class="text-body-secondary text-truncate"><i class="bi bi-flag me-1"></i>{{ t.milestone.title }}</small>{% endif %}
+            </div>
+            <a href="{{ t.get_absolute_url }}" class="kanban-title">{{ t.title }}</a>
+            <div class="d-flex justify-content-between align-items-center mt-3 small text-body-secondary">
+              <span class="{% if t.is_overdue %}text-danger fw-semibold{% endif %}"><i class="bi bi-calendar3 me-1"></i>{{ t.due_date|date:"d M"|default:"—" }}</span>
+              <span class="d-flex align-items-center gap-2">
+                {% if t.comment_count %}<span title="Comments"><i class="bi bi-chat me-1"></i>{{ t.comment_count }}</span>{% endif %}
+                {% if t.assigned_to %}{% include 'monitor/_avatar.html' with u=t.assigned_to %}{% endif %}
+              </span>
+            </div>
+          </div>{% endfor %}</div>
+      </div>
+    {% endfor %}
+    </div>
+    <p class="small text-body-secondary mt-2 mb-0"><i class="bi bi-info-circle me-1"></i>Drag cards between columns to update their status. Progress updates live.</p>
+  </div>
+
+  <div class="tab-pane fade" id="list" role="tabpanel">
+    <div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+      <thead><tr><th class="ps-4">Task</th><th>Assignee</th><th>Priority</th><th>Due</th><th>Status</th></tr></thead>
+      <tbody>{% for t in tasks %}{% include 'monitor/_task_row.html' %}{% empty %}
+        <tr><td colspan="5"><div class="empty-state"><i class="bi bi-list-task"></i>No tasks yet</div></td></tr>{% endfor %}</tbody>
+    </table></div></div>
+  </div>
+
+  <div class="tab-pane fade" id="timeline" role="tabpanel">
+    <div class="card p-3">
+      {% if gantt %}
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-semibold mb-0">Gantt timeline</h6>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Timeline scale">
+          <button type="button" class="btn btn-light border" data-view="Day">Day</button>
+          <button type="button" class="btn btn-light border active" data-view="Week">Week</button>
+          <button type="button" class="btn btn-light border" data-view="Month">Month</button>
+        </div>
+      </div>
+      <div class="gantt-wrap"><svg id="gantt"></svg></div>
+      {% else %}<div class="empty-state"><i class="bi bi-calendar-range"></i>Add tasks with dates to see the timeline</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="milestones" role="tabpanel">
+    <div class="row g-3">
+      <div class="{% if is_manager %}col-lg-8{% else %}col-12{% endif %}">
+        {% for m in milestones %}
+          <div class="card p-3 mb-2"><div class="d-flex align-items-center gap-3">
+            {% if is_manager %}
+              <form method="post" action="{% url 'milestone_toggle' m.pk %}">{% csrf_token %}
+                <button class="btn-icon {% if m.completed %}text-success{% endif %}" aria-label="Mark {{ m.title }} {% if m.completed %}not {% endif %}complete"><i class="bi {% if m.completed %}bi-check-circle-fill{% else %}bi-circle{% endif %} fs-4"></i></button>
+              </form>
+            {% else %}<i class="bi {% if m.completed %}bi-check-circle-fill text-success{% else %}bi-circle text-body-secondary{% endif %} fs-4 px-2"></i>{% endif %}
+            <div class="flex-grow-1 min-w-0">
+              <div class="fw-semibold {% if m.completed %}text-decoration-line-through text-body-secondary{% endif %}">{{ m.title }}</div>
+              <div class="small {% if m.is_overdue %}text-danger{% else %}text-body-secondary{% endif %}"><i class="bi bi-flag me-1"></i>Due {{ m.due_date|date:"d M Y" }}{% if m.is_overdue %} · overdue{% endif %} · {{ m.done }}/{{ m.total }} tasks done</div>
+              <div class="progress mt-2" style="height:6px"><div class="progress-bar" style="width:{% widthratio m.done m.total 100 %}%"></div></div>
+            </div>
+            {% if is_manager %}
+              <form method="post" action="{% url 'milestone_delete' m.pk %}" onsubmit="return confirm('Delete this milestone?')">{% csrf_token %}
+                <button class="btn-icon text-danger" aria-label="Delete milestone {{ m.title }}"><i class="bi bi-trash"></i></button>
+              </form>
+            {% endif %}
+          </div></div>
+        {% empty %}
+          <div class="card empty-state"><i class="bi bi-flag"></i>No milestones yet{% if is_manager %}. Add one to track key deliverables.{% endif %}</div>
+        {% endfor %}
+      </div>
+      {% if is_manager %}
+      <div class="col-lg-4"><div class="card p-4">
+        <h6 class="fw-semibold mb-3">Add milestone</h6>
+        <form method="post" action="{% url 'milestone_create' project.pk %}" class="form-stack">{% csrf_token %}
+          {{ milestone_form.as_div }}
+          <button class="btn btn-primary w-100"><i class="bi bi-flag me-1"></i>Add milestone</button>
+        </form>
+      </div></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="activity" role="tabpanel">
+    <div class="row g-3">
+      <div class="col-lg-5"><div class="card p-4">
+        <h6 class="fw-semibold mb-3">Post an update</h6>
+        <form method="post">{% csrf_token %}
+          {{ form.text }}{{ form.text.errors }}
+          <button class="btn btn-primary mt-2"><i class="bi bi-send me-1"></i>Post update</button>
+        </form>
+      </div></div>
+      <div class="col-lg-7"><div class="card p-4">
+        <h6 class="fw-semibold mb-2">Activity feed</h6>
+        {% for u in updates %}
+          <div class="activity-item">
+            {% include 'monitor/_avatar.html' with u=u.author %}
+            <div class="min-w-0"><div class="small"><strong>{{ u.author.get_full_name|default:u.author.username }}</strong> {{ u.text|linebreaksbr }}</div>
+              <div class="small text-body-secondary">{{ u.created_at|timesince }} ago</div></div>
+          </div>
+        {% empty %}<div class="empty-state"><i class="bi bi-activity"></i>No activity yet</div>{% endfor %}
+      </div></div>
+    </div>
+  </div>
+</div>
+{{ gantt|json_script:"gantt-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.js"></script>
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById('gantt-data').textContent);
+  const tab = document.querySelector('[data-bs-target="#timeline"]');
+  let gantt = null;
+  const fmt = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const init = () => {
+    if (gantt || !data.length || !window.Gantt) return;
+    gantt = new Gantt('#gantt', data, {
+      view_mode: 'Week', bar_height: 26, padding: 22,
+      custom_popup_html: t => `<div class="p-2 small" style="min-width:180px"><strong>${t.name}</strong><br>${fmt(t._start)} – ${fmt(t._end)}<br>${t.progress}% complete</div>`,
+    });
+  };
+  tab?.addEventListener('shown.bs.tab', init);
+  if (location.hash === '#timeline') init();
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+    if (!gantt) return;
+    gantt.change_view_mode(b.dataset.view);
+    document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('active', x === b));
+  }));
+})();
+</script>
+{% endblock %}

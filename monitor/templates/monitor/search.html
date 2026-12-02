@@ -1,0 +1,26 @@
+{% extends 'monitor/base.html' %}{% load pm_tags %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-1">Search</h3>
+<p class="text-body-secondary mb-4">{% if q %}Results for "{{ q }}"{% else %}Type in the search box to find projects and tasks{% endif %}</p>
+{% if q %}
+<div class="row g-3">
+  <div class="col-lg-5"><div class="card p-4 h-100">
+    <h6 class="fw-semibold mb-3"><i class="bi bi-folder2-open me-2"></i>Projects ({{ projects|length }})</h6>
+    {% for p in projects %}
+      <a href="{{ p.get_absolute_url }}" class="deadline-item">
+        <div class="ring" style="--p:{{ p.progress }};width:44px;height:44px" data-label="" role="img" aria-label="{{ p.progress }}% complete"></div>
+        <div class="min-w-0"><div class="fw-semibold text-truncate">{{ p.name }}</div><div class="small text-body-secondary">{{ p.get_status_display }} · {{ p.progress }}% complete</div></div>
+      </a>
+    {% empty %}<p class="text-body-secondary small mb-0">No matching projects.</p>{% endfor %}
+  </div></div>
+  <div class="col-lg-7"><div class="card h-100"><div class="p-4 pb-0"><h6 class="fw-semibold"><i class="bi bi-list-check me-2"></i>Tasks ({{ tasks|length }})</h6></div>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+      <thead><tr><th class="ps-4">Task</th><th>Assignee</th><th>Priority</th><th>Due</th><th>Status</th></tr></thead>
+      <tbody>{% for t in tasks %}{% include 'monitor/_task_row.html' with show_project=True %}{% empty %}
+        <tr><td colspan="5" class="text-body-secondary small ps-4">No matching tasks.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></div>
+</div>
+{% endif %}
+{% endblock %}

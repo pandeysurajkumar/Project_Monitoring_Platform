@@ -1,0 +1,52 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Team workload{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">Team workload</h3>
+  <p class="text-body-secondary mb-0">See who is overloaded and who has capacity, across all your projects</p>
+</div>
+<div class="row g-3">
+  <div class="col-xl-5"><div class="card p-4 h-100">
+    <h6 class="fw-semibold mb-3">Open vs completed tasks</h6>
+    <div style="height:340px"><canvas id="workloadChart" role="img" aria-label="Bar chart of open and completed tasks per team member"></canvas></div>
+  </div></div>
+  <div class="col-xl-7"><div class="card h-100"><div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">Member</th><th>Open</th><th>Done</th><th>Overdue</th><th>Hours</th><th style="width:22%">Load</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="ps-4"><span class="d-inline-flex align-items-center gap-2">{% include 'monitor/_avatar.html' with u=r.user %}<span class="fw-semibold">{{ r.user.get_full_name|default:r.user.username }}</span></span></td>
+        <td>{{ r.open }}</td>
+        <td>{{ r.done }}</td>
+        <td>{% if r.overdue %}<span class="badge bg-danger-subtle text-danger-emphasis">{{ r.overdue }}</span>{% else %}0{% endif %}</td>
+        <td>{{ r.hours|floatformat:"-1" }} h</td>
+        <td><div class="progress"><div class="progress-bar" style="width:{% widthratio r.open max_open 100 %}%"></div></div></td>
+      </tr>
+    {% empty %}<tr><td colspan="6"><div class="empty-state"><i class="bi bi-people"></i>No team members yet</div></td></tr>{% endfor %}
+    </tbody>
+  </table></div></div></div>
+</div>
+{{ chart|json_script:"workload-data" }}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+  const d = JSON.parse(document.getElementById('workload-data').textContent);
+  const css = getComputedStyle(document.documentElement);
+  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.defaults.color = css.getPropertyValue('--pm-muted').trim();
+  new Chart(document.getElementById('workloadChart'), {
+    type: 'bar',
+    data: { labels: d.labels, datasets: [
+      { label: 'Open', data: d.open, backgroundColor: '#6366f1', borderRadius: 6 },
+      { label: 'Done', data: d.done, backgroundColor: '#10b981', borderRadius: 6 },
+    ] },
+    options: { indexAxis: 'y', maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } },
+      scales: { x: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: css.getPropertyValue('--pm-border').trim() } },
+                y: { stacked: true, grid: { display: false } } } },
+  });
+})();
+</script>
+{% endblock %}

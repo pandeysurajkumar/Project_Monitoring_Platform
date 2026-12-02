@@ -1,0 +1,18 @@
+{% extends 'monitor/base.html' %}
+{% block title %}My tasks{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">My tasks</h3>
+  <p class="text-body-secondary mb-0">Everything assigned to you across all projects</p>
+</div>
+<ul class="nav pm-tabs mb-3">
+  {% for key, label in filters %}<li class="nav-item"><a class="nav-link {% if key == status %}active{% endif %}" href="?status={{ key }}">{{ label }}</a></li>{% endfor %}
+</ul>
+<div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+  <thead><tr><th class="ps-4">Task</th><th>Assignee</th><th>Priority</th><th>Due</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for t in tasks %}{% include 'monitor/_task_row.html' with show_project=True %}{% empty %}
+    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-check2-all"></i>No tasks here</div></td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

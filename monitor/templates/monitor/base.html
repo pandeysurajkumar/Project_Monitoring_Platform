@@ -1,0 +1,95 @@
+{% load static %}<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} · ProMonitor</title>
+  <script>try { var t = localStorage.getItem('pm-theme'); if (t) document.documentElement.setAttribute('data-bs-theme', t); } catch (e) {}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'monitor/app.css' %}" rel="stylesheet">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% block body %}
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="{% url 'dashboard' %}"><span class="brand-icon"><i class="bi bi-kanban"></i></span>ProMonitor</a>
+  {% with url_name=request.resolver_match.url_name %}
+  <div class="side-section">Overview</div>
+  <a class="side-link {% if url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><i class="bi bi-grid-1x2"></i>Dashboard</a>
+  <a class="side-link {% if url_name in 'project_list project_detail project_create project_edit task_detail task_create task_edit' %}active{% endif %}" href="{% url 'project_list' %}"><i class="bi bi-folder2-open"></i>Projects</a>
+  <a class="side-link {% if url_name == 'my_tasks' %}active{% endif %}" href="{% url 'my_tasks' %}"><i class="bi bi-check2-square"></i>My tasks</a>
+  <a class="side-link {% if url_name == 'workload' %}active{% endif %}" href="{% url 'workload' %}"><i class="bi bi-people"></i>Team workload</a>
+  <a class="side-link {% if url_name == 'notifications' %}active{% endif %}" href="{% url 'notifications' %}"><i class="bi bi-bell"></i>Notifications{% if unread_count %}<span class="badge rounded-pill text-bg-danger">{{ unread_count }}</span>{% endif %}</a>
+  {% endwith %}
+  <div class="side-section">Quick actions</div>
+  <a class="side-link" href="{% url 'project_create' %}"><i class="bi bi-plus-circle"></i>New project</a>
+  {% if user.is_staff %}<a class="side-link" href="{% url 'admin:index' %}"><i class="bi bi-shield-lock"></i>Admin panel</a>{% endif %}
+  <div class="side-user">
+    {% include 'monitor/_avatar.html' with u=user %}
+    <div class="min-w-0"><div class="fw-semibold small text-truncate">{{ user.get_full_name|default:user.username }}</div>
+      <div class="small text-truncate" style="color:#64748b">@{{ user.username }}</div></div>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <button class="btn-icon d-lg-none" id="sidebarToggle" type="button" aria-label="Open menu"><i class="bi bi-list fs-5"></i></button>
+    <form class="search" action="{% url 'search' %}" role="search">
+      <i class="bi bi-search"></i>
+      <input name="q" value="{{ request.GET.q }}" placeholder="Search projects and tasks..." aria-label="Search projects and tasks">
+    </form>
+    <div class="ms-auto d-flex align-items-center gap-1">
+      <button class="btn-icon" id="themeToggle" type="button" aria-label="Toggle dark mode"><i class="bi bi-moon-stars"></i></button>
+      <div class="dropdown">
+        <button class="btn-icon position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+          <i class="bi bi-bell"></i>{% if unread_count %}<span class="notif-dot">{{ unread_count }}</span>{% endif %}
+        </button>
+        <div class="dropdown-menu dropdown-menu-end notif-menu p-0 shadow">
+          <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+            <strong>Notifications</strong><a href="{% url 'notifications' %}" class="small">View all</a>
+          </div>
+          {% for n in latest_notifications %}
+            <a class="dropdown-item notif-item {% if not n.is_read %}unread{% endif %}" href="{% url 'notification_open' n.pk %}">
+              {{ n.text }}<small class="d-block text-body-secondary mt-1">{{ n.created_at|timesince }} ago</small></a>
+          {% empty %}
+            <div class="px-3 py-4 text-center text-body-secondary small"><i class="bi bi-check2-all fs-4 d-block"></i>You're all caught up</div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="dropdown ms-1">
+        <button class="btn p-0 border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+          {% include 'monitor/_avatar.html' with u=user size='lg' %}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow">
+          <li class="px-3 py-2"><div class="fw-semibold">{{ user.get_full_name|default:user.username }}</div>
+            <div class="small text-body-secondary">{{ user.email|default:user.username }}</div></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="{% url 'my_tasks' %}"><i class="bi bi-check2-square me-2"></i>My tasks</a></li>
+          {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-shield-lock me-2"></i>Admin panel</a></li>{% endif %}
+          <li><form method="post" action="{% url 'logout' %}">{% csrf_token %}
+            <button class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button></form></li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+    {% for m in messages %}
+      <div class="alert alert-{% if m.level_tag == 'error' %}danger{% else %}success{% endif %} alert-dismissible fade show border-0 shadow-sm" role="alert">
+        <i class="bi {% if m.level_tag == 'error' %}bi-exclamation-triangle{% else %}bi-check-circle{% endif %} me-2"></i>{{ m }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
+{% endblock %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+<script src="{% static 'monitor/app.js' %}"></script>
+</body>
+</html>

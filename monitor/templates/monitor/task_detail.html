@@ -1,0 +1,115 @@
+{% extends 'monitor/base.html' %}{% load pm_tags %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small mb-3">
+  <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+  <li class="breadcrumb-item"><a href="{{ task.project.get_absolute_url }}">{{ task.project }}</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ task.title|truncatechars:40 }}</li>
+</ol></nav>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card p-4 mb-4">
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <span class="badge rounded-pill bg-{{ task.status|color }}-subtle text-{{ task.status|color }}-emphasis">{{ task.get_status_display }}</span>
+        <span class="badge rounded-pill bg-{{ task.priority|color }}-subtle text-{{ task.priority|color }}-emphasis">{{ task.get_priority_display }} priority</span>
+        {% if task.is_overdue %}<span class="badge rounded-pill text-bg-danger"><i class="bi bi-alarm me-1"></i>Overdue</span>{% endif %}
+      </div>
+      <h3 class="fw-bold mb-3">{{ task.title }}</h3>
+      <div class="text-body-secondary mb-4">{{ task.description|default:"No description provided."|linebreaksbr }}</div>
+      <div class="row g-3 pt-3 border-top">
+        <div class="col-6 col-md-4"><div class="meta-label">Assignee</div>
+          {% if task.assigned_to %}<span class="d-inline-flex align-items-center gap-2">{% include 'monitor/_avatar.html' with u=task.assigned_to %}{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</span>{% else %}Unassigned{% endif %}</div>
+        <div class="col-6 col-md-4"><div class="meta-label">Start date</div>{{ task.start_date|date:"d M Y" }}</div>
+        <div class="col-6 col-md-4"><div class="meta-label">Due date</div><span class="{% if task.is_overdue %}text-danger fw-semibold{% endif %}">{{ task.due_date|date:"d M Y"|default:"—" }}</span></div>
+        <div class="col-6 col-md-4"><div class="meta-label">Milestone</div>{{ task.milestone|default:"—" }}</div>
+        <div class="col-6 col-md-4"><div class="meta-label">Estimate</div>{% if task.estimated_hours %}{{ task.estimated_hours|floatformat:"-1" }} h{% else %}—{% endif %}</div>
+        <div class="col-6 col-md-4"><div class="meta-label">Created by</div>{% if task.created_by %}{{ task.created_by.get_full_name|default:task.created_by.username }}{% else %}—{% endif %}</div>
+      </div>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <h6 class="fw-semibold mb-2"><i class="bi bi-chat-left-text me-2"></i>Comments <span class="text-body-secondary fw-normal">({{ comments|length }})</span></h6>
+      {% for c in comments %}
+        <div class="activity-item">
+          {% include 'monitor/_avatar.html' with u=c.user %}
+          <div class="flex-grow-1 min-w-0">
+            <div class="small"><strong>{{ c.user.get_full_name|default:c.user.username }}</strong> <span class="text-body-secondary">· {{ c.created_at|timesince }} ago</span></div>
+            <div>{{ c.text|linebreaksbr }}</div>
+          </div>
+        </div>
+      {% empty %}<p class="text-body-secondary small mb-0">No comments yet. Start the discussion.</p>{% endfor %}
+      <form method="post" class="mt-3">{% csrf_token %}
+        <input type="hidden" name="action" value="comment">
+        <label for="{{ comment_form.text.id_for_label }}" class="visually-hidden">Comment</label>
+        {{ comment_form.text }}{{ comment_form.text.errors }}
+        <div class="text-end mt-2"><button class="btn btn-primary btn-sm px-3"><i class="bi bi-send me-1"></i>Comment</button></div>
+      </form>
+    </div>
+
+    <div class="card p-4">
+      <h6 class="fw-semibold mb-3"><i class="bi bi-paperclip me-2"></i>Attachments <span class="text-body-secondary fw-normal">({{ attachments|length }})</span></h6>
+      {% for a in attachments %}
+        <div class="file-item">
+          <i class="bi bi-file-earmark-text fs-4" style="color:var(--pm-accent)"></i>
+          <div class="flex-grow-1 min-w-0">
+            <a href="{{ a.file.url }}" target="_blank" rel="noopener" class="fw-semibold text-truncate d-block text-decoration-none">{{ a.filename }}</a>
+            <small class="text-body-secondary">{{ a.user.get_full_name|default:a.user.username }} · {{ a.uploaded_at|timesince }} ago</small>
+          </div>
+        </div>
+      {% empty %}<p class="text-body-secondary small">No files attached.</p>{% endfor %}
+      <form method="post" enctype="multipart/form-data" class="d-flex gap-2 mt-2">{% csrf_token %}
+        <input type="hidden" name="action" value="attachment">
+        <label for="{{ attachment_form.file.id_for_label }}" class="visually-hidden">File</label>
+        {{ attachment_form.file }}
+        <button class="btn btn-light border text-nowrap"><i class="bi bi-upload me-1"></i>Upload</button>
+      </form>
+      {{ attachment_form.file.errors }}
+      <small class="text-body-secondary">PDF, Office documents, images, txt, csv or zip · max 5 MB</small>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card p-4 mb-4">
+      <h6 class="fw-semibold mb-3">Status</h6>
+      <form method="post" action="{% url 'task_status' task.pk %}" class="d-flex gap-2">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <select name="status" class="form-select" aria-label="Task status">
+          {% for key, label in statuses %}<option value="{{ key }}" {% if key == task.status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-primary">Update</button>
+      </form>
+      <hr>
+      <div class="d-flex gap-2">
+        <a href="{% url 'task_edit' task.pk %}" class="btn btn-light border flex-fill"><i class="bi bi-pencil me-1"></i>Edit</a>
+        {% if is_manager %}<a href="{% url 'task_delete' task.pk %}" class="btn btn-outline-danger flex-fill"><i class="bi bi-trash me-1"></i>Delete</a>{% endif %}
+      </div>
+    </div>
+
+    <div class="card p-4">
+      <h6 class="fw-semibold mb-3"><i class="bi bi-stopwatch me-2"></i>Time tracking</h6>
+      <div class="d-flex justify-content-between small mb-1">
+        <span><strong>{{ logged|floatformat:"-2" }} h</strong> logged</span>
+        <span class="text-body-secondary">{% if task.estimated_hours %}of {{ task.estimated_hours|floatformat:"-1" }} h estimate{% else %}no estimate{% endif %}</span>
+      </div>
+      <div class="progress mb-1"><div class="progress-bar {% if over_estimate %}bg-danger{% endif %}" style="width:{{ time_pct }}%"></div></div>
+      {% if over_estimate %}<div class="small text-danger mb-2">Over the estimate</div>{% endif %}
+      <form method="post" class="form-stack mt-3">{% csrf_token %}
+        <input type="hidden" name="action" value="time">
+        {{ time_form.as_div }}
+        <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Log time</button>
+      </form>
+      {% if time_logs %}
+        <ul class="list-unstyled mt-3 mb-0 small">
+          {% for l in time_logs %}
+            <li class="d-flex justify-content-between py-2 border-bottom">
+              <span class="text-truncate">{{ l.user.get_full_name|default:l.user.username }}{% if l.note %} <span class="text-body-secondary">— {{ l.note }}</span>{% endif %}</span>
+              <span class="text-nowrap ms-2"><strong>{{ l.hours|floatformat:"-2" }}h</strong> · {{ l.date|date:"d M" }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
